@@ -1,6 +1,6 @@
 # CI/CD Automação — API com Entrega Contínua
 
-Projeto da disciplina de **Engenharia de Software** que demonstra um pipeline de CI/CD completo usando GitHub Actions, Docker e GHCR.
+Projeto da disciplina de **Engenharia de Software** (Entrega Contínua e Automação) utilizando **FastAPI**, **pytest**, **Docker**, **GitHub Actions** e **GHCR**.
 
 ## Estrutura do Projeto
 
@@ -8,60 +8,50 @@ Projeto da disciplina de **Engenharia de Software** que demonstra um pipeline de
 ci-cd-automacao/
 ├── app/
 │   ├── __init__.py
-│   └── main.py          # API FastAPI com endpoint GET /sum
+│   └── main.py              # API FastAPI (/health, /hello, /echo, /sum)
 ├── test/
 │   ├── __init__.py
-│   └── test_main.py     # Teste unitário do endpoint /sum
+│   └── test_main.py         # Testes automatizados com pytest
 ├── .github/
 │   └── workflows/
-│       └── ci-cd.yml    # Pipeline CI/CD (testes → build → smoke test → push)
-├── Dockerfile           # Imagem Docker da API (python:3.12-slim + uvicorn)
-├── requirements.txt     # Dependências Python
+│       └── ci-cd.yml        # Pipeline CI/CD (testes → build → smoke test → push GHCR)
+├── Dockerfile               # Imagem Docker (python:3.12-slim + uvicorn)
+├── pytest.ini               # Configuração do pytest
+├── requirements.txt         # Dependências Python
 └── README.md
 ```
 
-## Endpoint
+## Endpoints
 
-| Método | Rota | Parâmetros | Resposta |
-|--------|------|------------|----------|
-| GET | `/sum` | `a` (float), `b` (float) | `{"result": a + b}` |
-
-**Exemplo:**
-```
-GET /sum?a=3&b=4  →  {"result": 7.0}
-```
+| Método | Rota | Exemplo | Resposta |
+|--------|------|---------|----------|
+| `GET` | `/health` | `/health` | `{"status": "ok"}` |
+| `GET` | `/hello` | `/hello?name=junior` | `{"message": "hello, junior"}` |
+| `POST` | `/echo` | `{"text": "abc"}` | `{"text": "abc", "length": 3}` |
+| `GET` | `/sum` | `/sum?a=3&b=4` | `{"result": 7.0}` |
 
 ## Executar localmente
 
 ```bash
-# Instalar dependências
 pip install -r requirements.txt
-
-# Rodar a API
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-
-# Rodar testes
 pytest -v
+uvicorn app.main:app --reload --port 8000
 ```
 
 ## Docker
 
 ```bash
-# Build da imagem
-docker build -t ci-cd-automacao .
-
-# Rodar o container
-docker run -d -p 8000:8000 ci-cd-automacao
-
-# Smoke test
-curl http://localhost:8000/sum?a=2&b=3
+docker build -t minha-api:local .
+docker run --rm -p 8000:8000 minha-api:local
+curl -f http://localhost:8000/health
+curl -f "http://localhost:8000/sum?a=2&b=3"
 ```
 
 ## Pipeline CI/CD
 
-O workflow (`.github/workflows/ci-cd.yml`) é disparado automaticamente em todo `push` na branch `main` e executa:
+Em todo `push` na branch `main`, o GitHub Actions executa 4 etapas em sequência:
 
-1. **Testes** — `pytest` valida o endpoint `/sum`
-2. **Build** — constrói a imagem Docker
-3. **Smoke test** — sobe o container e verifica se `/sum` responde corretamente
-4. **Push** — publica a imagem no GHCR com as tags `latest` e `<sha>`
+1. **Run Tests (CI)** — executa a suíte de testes com `pytest`
+2. **Build Docker Image** — gera a imagem com as tags `latest` e `<sha>`
+3. **Smoke Test** — sobe o container e valida `/health` e `/sum`
+4. **Publish to GHCR (CD)** — publica a imagem no GitHub Container Registry (`latest` + `<sha>`)
