@@ -68,11 +68,28 @@ jobs:
       - name: Run container and verify endpoints
         run: |
           docker run -d --name smoke-test -p 8000:8000 $IMAGE_NAME:${{ github.sha }}
-          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://localhost:8000/health
-          echo ""
+
+          echo "Waiting for API to be ready..."
+          READY=false
+          for i in $(seq 1 15); do
+            if HEALTH=$(curl -fsS http://localhost:8000/health 2>/dev/null); then
+              echo "GET /health -> $HEALTH"
+              READY=true
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" != "true" ]; then
+            echo "API did not become ready in time. Container logs:"
+            docker logs smoke-test
+            exit 1
+          fi
+
           RESPONSE=$(curl -fsS "http://localhost:8000/sum?a=2&b=3")
           echo "GET /sum?a=2&b=3 -> $RESPONSE"
           echo "$RESPONSE" | grep -q '"result":5'
+          echo "Smoke test PASSED!"
 
       - name: Stop and remove container
         if: always()
